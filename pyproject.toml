@@ -1,7 +1,7 @@
 [project]
-name = "shopkeeper-agent"
+name = "crossborder-data-agent"
 version = "0.1.0"
-description = "Add your description here"
+description = "跨境电商智能问数与经营分析 Agent"
 readme = "README.md"
 requires-python = ">=3.14"
 dependencies = [
