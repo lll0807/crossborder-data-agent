@@ -17,6 +17,7 @@ from app.clients.mysql_client_manager import (
     meta_mysql_client_manager,
 )
 from app.clients.qdrant_client_manager import qdrant_client_manager
+from app.clients.redis_client_manager import redis_client_manager
 
 
 @asynccontextmanager
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI):
     qdrant_client_manager.init()
     embedding_client_manager.init()
     es_client_manager.init()
+    redis_client_manager.init()
     meta_mysql_client_manager.init()
     dw_mysql_client_manager.init()
 
@@ -36,5 +38,6 @@ async def lifespan(app: FastAPI):
     # 关闭阶段：按应用级资源统一释放连接，避免进程退出前留下未关闭的网络连接
     await qdrant_client_manager.close()
     await es_client_manager.close()
+    await redis_client_manager.close()
     await meta_mysql_client_manager.close()
     await dw_mysql_client_manager.close()

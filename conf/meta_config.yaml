@@ -1,176 +1,442 @@
+# 跨境电商数仓元数据配置（供 scripts/sync_knowledge_base.py 同步至 Meta MySQL / Qdrant / ES）
+
 tables:
-  - name: dim_region
+  - name: dim_store_sku
     role: dim
-    description: 地区维度表，用于描述订单发生的地理区域信息。
+    description: 跨境电商店铺与商品维表，维护站点、店铺、运营团队、SKU/ASIN、品类、履约方式及敏感采购与头程成本。
     columns:
-      - name: region_id
+      - name: store_id
         role: primary_key
-        description: 地区唯一标识。
-        alias: [地区ID, 区域ID]
-        sync: false
-
-      - name: province
-        role: dimension
-        description: 订单所属的省份名称。
-        alias: [省份, 省, 所在省份]
+        description: 店铺唯一编号，行级权限隔离核心字段，如 ST-US-01、ST-DE-01。
+        alias: [店铺ID, 店铺编号, 店铺]
         sync: true
 
-      - name: region_name
+      - name: marketplace
         role: dimension
-        description: 订单所属的大区名称，如华东、华南等。
-        alias: [地区, 区域, 大区]
+        description: 跨境站点代码（US=美国站, DE=德国站, UK=英国站, JP=日本站），行级权限隔离核心字段。
+        alias: [站点, 市场, 国家站点, 美区, 德区, 英区, 日区]
         sync: true
 
-      - name: country
+      - name: team_id
         role: dimension
-        description: 地区所属国家名称。
-        alias: [国家, 国家名称]
+        description: 所属运营团队编号，如 TEAM-NA-1、TEAM-EU-1。
+        alias: [团队, 运营团队, 部门]
         sync: true
 
-  - name: dim_customer
-    role: dim
-    description: 客户维度表，描述下单客户的基本属性。
-    columns:
-      - name: customer_id
+      - name: sku
         role: primary_key
-        description: 客户唯一标识。
-        alias: [客户ID, 用户ID]
-        sync: false
-
-      - name: customer_name
-        role: dimension
-        description: 客户名称。
-        alias: [客户名称, 用户名称]
+        description: 商品 SKU 编码，如 SKU-A01、SKU-B02、SKU-C03。
+        alias: [SKU, 商品编码, 货号]
         sync: true
 
-      - name: gender
+      - name: asin
         role: dimension
-        description: 客户性别。
-        alias: [性别]
+        description: 亚马逊平台 ASIN 编码。
+        alias: [ASIN, 平台编码]
         sync: true
-
-      - name: member_level
-        role: dimension
-        description: 客户会员等级。
-        alias: [会员等级, 用户等级]
-        sync: true
-
-  - name: dim_product
-    role: dim
-    description: 商品维度表，描述商品的基本属性信息。
-    columns:
-      - name: product_id
-        role: primary_key
-        description: 商品唯一标识。
-        alias: [商品ID, 产品ID]
-        sync: false
 
       - name: product_name
         role: dimension
-        description: 商品名称。
-        alias: [商品名称, 产品名称]
+        description: 商品中文名称与规格描述。
+        alias: [商品名称, 产品名, 品名]
         sync: true
 
       - name: category
         role: dimension
-        description: 商品所属品类。
-        alias: [商品类别, 品类, 分类]
+        description: 商品所属类目，如 Kitchen & Dining、Consumer Electronics。
+        alias: [品类, 类目, 商品分类]
         sync: true
 
-      - name: brand
+      - name: purchase_cost_cny
+        role: measure
+        description: "[敏感列] 单位商品采购成本（人民币 CNY），仅财务总监/授权成本角色可查询。"
+        alias: [采购成本, 进货价, 拿货成本]
+        sync: false
+
+      - name: first_leg_cost_cny
+        role: measure
+        description: "[敏感列] 单位商品头程物流运费（人民币 CNY），仅财务总监/授权成本角色可查询。"
+        alias: [头程成本, 头程运费, 跨境物流成本]
+        sync: false
+
+      - name: fulfillment_type
         role: dimension
-        description: 商品品牌名称。
-        alias: [品牌, 品牌名称]
+        description: 履约发货方式：FBA（亚马逊物流）或 FBM（自发货）。
+        alias: [履约方式, 发货方式, FBA, FBM]
         sync: true
 
-  - name: dim_date
+      - name: list_price_local
+        role: measure
+        description: 商品在对应站点的本币标价。
+        alias: [标价, 售价, 站点售价]
+        sync: false
+
+      - name: local_currency
+        role: dimension
+        description: 站点本币币种：USD/EUR/GBP/JPY。
+        alias: [本币, 币种, 货币]
+        sync: true
+
+      - name: launch_date
+        role: dimension
+        description: 商品首次上架日期，用于识别新品。
+        alias: [上架日期, 新品日期]
+        sync: false
+
+  - name: dim_exchange_rate
     role: dim
-    description: 时间维度表，用于多时间粒度分析。
+    description: 每日多币种汇率表，跨站点汇总不同币种金额前必须按日期关联此表折算为统一币种。
     columns:
-      - name: date_id
+      - name: rate_date
         role: primary_key
-        description: 日期唯一标识，格式 yyyyMMdd。
-        alias: [日期ID, 日期]
+        description: 汇率生效日期（YYYY-MM-DD），关联订单 order_date 或广告 stat_date。
+        alias: [汇率日期, 日期]
         sync: false
 
-      - name: year
-        role: dimension
-        description: 年份。
-        alias: [年, 年份]
-        sync: false
-
-      - name: quarter
-        role: dimension
-        description: 季度。
-        alias: [季度]
+      - name: from_currency
+        role: primary_key
+        description: 源币种代码（USD/EUR/GBP/JPY/CNY）。
+        alias: [源币种, 原币种]
         sync: true
 
-      - name: month
-        role: dimension
-        description: 月份。
-        alias: [月, 月份]
+      - name: to_currency
+        role: primary_key
+        description: 目标折算币种代码（USD/CNY/EUR/GBP/JPY）。
+        alias: [目标币种, 折算币种]
+        sync: true
+
+      - name: rate
+        role: measure
+        description: 1 单位源币种折合的目标币种汇率。
+        alias: [汇率, 折算汇率]
         sync: false
 
-      - name: day
-        role: dimension
-        description: 日。
-        alias: [日, 天]
-        sync: false
-
-  - name: fact_order
+  - name: dwd_order_item
     role: fact
-    description: 订单事实表，记录订单数量和金额等核心指标。
+    description: 跨境电商订单明细表，记录每笔订单的金额、折扣、佣金、FBA 履约费、退款金额与退款原因（本币计价）。
     columns:
       - name: order_id
         role: primary_key
-        description: 订单唯一标识。
-        alias: [订单ID]
+        description: 订单行唯一编号。
+        alias: [订单号, 订单ID]
         sync: false
 
-      - name: customer_id
+      - name: order_date
+        role: dimension
+        description: 下单日期（YYYY-MM-DD）。
+        alias: [下单日期, 订单日期, 日期]
+        sync: false
+
+      - name: store_id
         role: foreign_key
-        description: 关联客户维度的外键。
-        alias: [客户ID, 用户ID]
+        description: 店铺编号，关联 dim_store_sku.store_id。
+        alias: [店铺, 店铺ID]
         sync: false
 
-      - name: product_id
+      - name: marketplace
+        role: dimension
+        description: 站点代码（US/DE/UK/JP）。
+        alias: [站点, 市场]
+        sync: false
+
+      - name: sku
         role: foreign_key
-        description: 关联商品维度的外键。
-        alias: [商品ID, 产品ID]
+        description: 商品 SKU 编码，关联 dim_store_sku.sku。
+        alias: [SKU, 商品]
         sync: false
 
-      - name: date_id
-        role: foreign_key
-        description: 关联时间维度的外键。
-        alias: [日期, 下单日期]
+      - name: asin
+        role: dimension
+        description: 亚马逊 ASIN 编码。
+        alias: [ASIN]
         sync: false
 
-      - name: region_id
-        role: foreign_key
-        description: 关联地区维度的外键。
-        alias: [地区ID, 区域ID]
-        sync: false
-
-      - name: order_quantity
+      - name: quantity
         role: measure
-        description: 订单中商品的购买数量。
-        alias: [销量, 购买数量, 件数]
+        description: 订单购买件数。
+        alias: [销量, 件数, 数量]
         sync: false
 
-      - name: order_amount
+      - name: order_status
+        role: dimension
+        description: 订单状态：PAID（已支付）、SHIPPED（已发货）、CANCELLED（已取消）、REFUNDED（已退款）。
+        alias: [订单状态, 状态, 取消单, 退款单]
+        sync: true
+
+      - name: currency
+        role: dimension
+        description: 订单计价原币种（USD/EUR/GBP/JPY）。
+        alias: [币种, 订单币种]
+        sync: false
+
+      - name: item_price
         role: measure
-        description: 订单金额。
-        alias: [销售额, 订单金额, 收入]
+        description: 商品折扣前标价金额（原币种），用于计算 GMV。
+        alias: [商品金额, 成交额, GMV原价]
+        sync: false
+
+      - name: discount_amount
+        role: measure
+        description: 促销与 Coupon 折扣金额（原币种）。
+        alias: [折扣, 优惠金额, 促销折扣]
+        sync: false
+
+      - name: platform_commission
+        role: measure
+        description: 平台销售佣金（原币种）。
+        alias: [平台佣金, 佣金]
+        sync: false
+
+      - name: fba_fee
+        role: measure
+        description: 亚马逊 FBA 履约配送费（原币种）。
+        alias: [FBA费, 履约费, 配送费]
+        sync: false
+
+      - name: refund_amount
+        role: measure
+        description: 订单退款金额（原币种）。
+        alias: [退款金额, 退货金额]
+        sync: false
+
+      - name: refund_date
+        role: dimension
+        description: 退款实际发生日期（跨月退款按此日期归属当期）。
+        alias: [退款日期, 退货日期]
+        sync: false
+
+      - name: refund_reason
+        role: dimension
+        description: 买家退款原因（如尺码偏小、包装破损、物流延迟、商品与描述不符、功能异常）。
+        alias: [退款原因, 退货原因]
+        sync: true
+
+  - name: dwd_ad_daily
+    role: fact
+    description: 站内广告日汇总表，记录各店铺与 SKU 每日 SP/SB/SD 广告曝光、点击、花费与广告归因销售额（本币计价）。
+    columns:
+      - name: stat_date
+        role: dimension
+        description: 广告统计日期（YYYY-MM-DD）。
+        alias: [广告日期, 统计日期, 日期]
+        sync: false
+
+      - name: store_id
+        role: foreign_key
+        description: 店铺编号。
+        alias: [店铺, 店铺ID]
+        sync: false
+
+      - name: marketplace
+        role: dimension
+        description: 站点代码（US/DE/UK/JP）。
+        alias: [站点, 市场]
+        sync: false
+
+      - name: sku
+        role: foreign_key
+        description: 广告推广的 SKU 编码。
+        alias: [SKU, 广告商品]
+        sync: false
+
+      - name: asin
+        role: dimension
+        description: 广告推广的 ASIN 编码。
+        alias: [ASIN]
+        sync: false
+
+      - name: campaign_type
+        role: dimension
+        description: 广告活动类型：SP（商品推广）、SB（品牌推广）、SD（展示型推广）。
+        alias: [广告类型, 投放类型]
+        sync: true
+
+      - name: impressions
+        role: measure
+        description: 广告曝光次数。
+        alias: [曝光量, 展示量]
+        sync: false
+
+      - name: clicks
+        role: measure
+        description: 广告点击次数。
+        alias: [点击量, 点击数]
+        sync: false
+
+      - name: ad_spend
+        role: measure
+        description: 广告花费（原币种）。
+        alias: [广告费, 广告花费, 推广费]
+        sync: false
+
+      - name: ad_sales
+        role: measure
+        description: 广告直接归因销售额（原币种）。
+        alias: [广告销售额, 广告产出]
+        sync: false
+
+      - name: ad_orders
+        role: measure
+        description: 广告归因订单数。
+        alias: [广告订单数, 广告单量]
+        sync: false
+
+      - name: currency
+        role: dimension
+        description: 广告账户原币种（USD/EUR/GBP/JPY）。
+        alias: [广告币种, 币种]
+        sync: false
+
+  - name: dws_inventory_daily
+    role: fact
+    description: FBA 库存与在途日快照表，记录每日可售库存、在途库存、近 30 天日均销量、周转天数及断货风险标记。
+    columns:
+      - name: snapshot_date
+        role: primary_key
+        description: 库存快照日期（最新日期为 2026-11-22）。
+        alias: [快照日期, 库存日期, 日期]
+        sync: false
+
+      - name: store_id
+        role: primary_key
+        description: 店铺编号。
+        alias: [店铺, 店铺ID]
+        sync: false
+
+      - name: marketplace
+        role: dimension
+        description: 站点代码（US/DE/UK/JP）。
+        alias: [站点, 市场]
+        sync: false
+
+      - name: sku
+        role: primary_key
+        description: 商品 SKU 编码。
+        alias: [SKU, 商品]
+        sync: false
+
+      - name: asin
+        role: dimension
+        description: 亚马逊 ASIN 编码。
+        alias: [ASIN]
+        sync: false
+
+      - name: fba_available_qty
+        role: measure
+        description: FBA 仓库当前可售库存件数。
+        alias: [可售库存, 可售量, 现货库存]
+        sync: false
+
+      - name: fba_inbound_qty
+        role: measure
+        description: FBA 在途补货库存件数。
+        alias: [在途库存, 在途量]
+        sync: false
+
+      - name: avg_daily_sales_30d
+        role: measure
+        description: 近 30 天日均销量（件/天）。
+        alias: [日均销量, 30天日均销量]
+        sync: false
+
+      - name: turnover_days
+        role: measure
+        description: FBA 可售库存周转天数（fba_available_qty / avg_daily_sales_30d）。
+        alias: [库存周转天数, 周转天数, 可售天数]
+        sync: false
+
+      - name: stockout_risk_flag
+        role: dimension
+        description: 断货高风险标记（1 表示周转天数 < 15 天，0 表示正常）。
+        alias: [断货风险, 缺货预警]
         sync: false
 
 metrics:
-  - name: GMV
-    description: 全称Gross Merchandise Value，表示所有订单的成交金额总和。
+  - name: gmv
+    description: 成交总额（GMV），统计全部订单（含取消与退款前）的商品标价金额经每日汇率折算为目标币种后的总和。
     relevant_columns:
-      - fact_order.order_amount
-    alias: [成交总额, 订单总额]
-  - name: AOV
-    description: 全称Average Order Value，表示所有订单的成交金额平均值。
+      - dwd_order_item.item_price
+      - dwd_order_item.currency
+      - dim_exchange_rate.rate
+    alias: [GMV, 成交总额, 总成交额]
+
+  - name: net_sales
+    description: 净销售额（Net Sales），剔除 CANCELLED 取消单后，扣除折扣金额与退款金额并按每日汇率折算为目标币种的实际销售净收入。
     relevant_columns:
-      - fact_order.order_quantity
-    alias: [平均单价, 平均订单金额]
+      - dwd_order_item.item_price
+      - dwd_order_item.discount_amount
+      - dwd_order_item.refund_amount
+      - dwd_order_item.order_status
+      - dim_exchange_rate.rate
+    alias: [净销售额, 净销售, 实际销售额, 实收销售额]
+
+  - name: gross_profit
+    description: 官方毛利额 = 净销售额 - (采购成本 + 头程物流成本，按 CNY 汇率折算) - 平台佣金 - FBA 履约费 - 站内广告花费。需要成本查看权限。
+    relevant_columns:
+      - dwd_order_item.item_price
+      - dwd_order_item.discount_amount
+      - dwd_order_item.refund_amount
+      - dwd_order_item.platform_commission
+      - dwd_order_item.fba_fee
+      - dim_store_sku.purchase_cost_cny
+      - dim_store_sku.first_leg_cost_cny
+      - dwd_ad_daily.ad_spend
+      - dim_exchange_rate.rate
+    alias: [毛利, 毛利额, 净毛利]
+
+  - name: gross_margin_rate
+    description: 官方毛利率 = 官方毛利额 / 净销售额。需要成本查看权限。
+    relevant_columns:
+      - dwd_order_item.item_price
+      - dwd_order_item.discount_amount
+      - dwd_order_item.refund_amount
+      - dim_store_sku.purchase_cost_cny
+      - dim_store_sku.first_leg_cost_cny
+      - dwd_ad_daily.ad_spend
+    alias: [毛利率, 净毛利率, 利润率]
+
+  - name: ad_spend
+    description: 站内广告总花费（按每日汇率折算为目标币种）。
+    relevant_columns:
+      - dwd_ad_daily.ad_spend
+      - dwd_ad_daily.currency
+      - dim_exchange_rate.rate
+    alias: [广告花费, 广告费, 广告消耗]
+
+  - name: acos
+    description: 广告销售成本比（ACoS）= 广告花费 / 广告归因销售额，衡量广告投放效率，越低越健康。
+    relevant_columns:
+      - dwd_ad_daily.ad_spend
+      - dwd_ad_daily.ad_sales
+    alias: [ACoS, 广告占比, 广告费比]
+
+  - name: roas
+    description: 广告投资回报率（ROAS）= 广告归因销售额 / 广告花费（即 1 / ACoS）。
+    relevant_columns:
+      - dwd_ad_daily.ad_sales
+      - dwd_ad_daily.ad_spend
+    alias: [ROAS, 广告投产比, 广告回报率]
+
+  - name: tacos
+    description: 总广告销售比（TACoS）= 广告花费 / 全店净销售额（含自然流量订单），衡量广告对整体盘子的杠杆效应。
+    relevant_columns:
+      - dwd_ad_daily.ad_spend
+      - dwd_order_item.item_price
+      - dwd_order_item.discount_amount
+      - dwd_order_item.refund_amount
+    alias: [TACoS, 总广告销售比, 全店广告占比]
+
+  - name: refund_rate
+    description: 订单退款率 = 退款订单数（REFUNDED）/ 有效订单数（排除 CANCELLED 取消单）。
+    relevant_columns:
+      - dwd_order_item.order_status
+      - dwd_order_item.refund_amount
+    alias: [退款率, 退货率]
+
+  - name: inventory_turnover_days
+    description: FBA 可售库存周转天数 = FBA 可售库存件数 / 近 30 天日均销量，低于 15 天触发断货预警。
+    relevant_columns:
+      - dws_inventory_daily.fba_available_qty
+      - dws_inventory_daily.avg_daily_sales_30d
+      - dws_inventory_daily.turnover_days
+    alias: [库存周转天数, 可售天数, FBA周转]

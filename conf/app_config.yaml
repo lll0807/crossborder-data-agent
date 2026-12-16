@@ -25,20 +25,37 @@ db_dw:
 
 qdrant:
   host: localhost
-  port: 6333
-  embedding_size: 1024
+  port: 16333
+  embedding_size: 512
 
 embedding:
+  # fastembed: 本地轻量 ONNX 模型（零额外 API Key，默认 BAAI/bge-small-zh-v1.5 512维）
+  # openai: 远程 OpenAI 兼容 Embedding API；tei: 本地 TEI 容器
+  provider: fastembed
   host: localhost
   port: 8081
-  model: BAAI/bge-large-zh-v1.5
+  model: BAAI/bge-small-zh-v1.5
+  base_url: https://api.siliconflow.cn/v1
+  api_key: ${oc.env:EMBEDDING_API_KEY,""}
 
 es:
   host: localhost
   port: 9200
   index_name: data_agent
 
+redis:
+  host: localhost
+  port: 16379
+  db: 0
+  password: ""
+
 llm:
-  model_name: Pro/zai-org/GLM-5.1
-  api_key: ${oc.env:LLM_API_KEY}
-  base_url: https://api.siliconflow.cn/v1
+  model_name: deepseek-chat
+  api_key: ${oc.env:LLM_API_KEY,""}
+  base_url: https://api.deepseek.com/v1
+
+langfuse:
+  enabled: false
+  public_key: ${oc.env:LANGFUSE_PUBLIC_KEY,""}
+  secret_key: ${oc.env:LANGFUSE_SECRET_KEY,""}
+  host: ${oc.env:LANGFUSE_HOST,https://cloud.langfuse.com}

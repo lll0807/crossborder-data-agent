@@ -62,11 +62,14 @@ class QdrantConfig:
 
 @dataclass
 class EmbeddingConfig:
-    """Embedding 服务配置"""
+    """Embedding 服务配置（支持 openai 兼容远程 API 与本地 tei 容器）"""
 
+    provider: str
     host: str
     port: int
     model: str
+    base_url: str = ""
+    api_key: str = ""
 
 
 @dataclass
@@ -79,12 +82,32 @@ class ESConfig:
 
 
 @dataclass
+class RedisConfig:
+    """Redis 缓存与状态持久化配置"""
+
+    host: str
+    port: int
+    db: int = 0
+    password: str = ""
+
+
+@dataclass
 class LLMConfig:
     """大模型调用配置"""
 
     model_name: str
     api_key: str
     base_url: str
+
+
+@dataclass
+class LangfuseConfig:
+    """Langfuse 可观测性配置"""
+
+    enabled: bool = False
+    public_key: str = ""
+    secret_key: str = ""
+    host: str = "https://cloud.langfuse.com"
 
 
 @dataclass
@@ -97,7 +120,9 @@ class AppConfig:
     qdrant: QdrantConfig
     embedding: EmbeddingConfig
     es: ESConfig
+    redis: RedisConfig
     llm: LLMConfig
+    langfuse: LangfuseConfig
 
 
 # 从当前文件位置回到项目根目录，再定位到 conf/app_config.yaml

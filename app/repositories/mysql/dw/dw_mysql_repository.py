@@ -7,8 +7,19 @@
 SQL 生成闭环中的数据库环境读取 SQL 校验和最终查询执行也集中放在这里
 """
 
+from datetime import date, datetime
+from decimal import Decimal
+
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def _normalize_value(val):
+    if isinstance(val, Decimal):
+        return float(val)
+    if isinstance(val, (date, datetime)):
+        return val.isoformat()
+    return val
 
 
 class DWMySQLRepository:
@@ -28,9 +39,12 @@ class DWMySQLRepository:
         self, table_name: str, column_name: str, limit: int = 10
     ) -> list:
         """抽样查询字段示例值，供元数据入库和后续检索链路复用"""
-        sql = f"select distinct {column_name} from {table_name} limit {limit}"
+        sql = (
+            f"select distinct {column_name} from {table_name} "
+            f"where {column_name} is not null limit {limit}"
+        )
         result = await self.session.execute(text(sql))
-        return [row[0] for row in result.fetchall()]
+        return [_normalize_value(row[0]) for row in result.fetchall()]
 
     async def get_db_info(self):
         """读取当前数仓数据库的方言和版本，供 SQL 生成提示词使用"""
